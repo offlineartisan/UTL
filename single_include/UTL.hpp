@@ -11532,12 +11532,13 @@ constexpr T uniform_uint_lemire(Gen& gen, T range) noexcept(noexcept(gen())) {
     W product = W(gen()) * W(range);
     T low     = T(product);
     if (low < range) {
-        while (low < uint_minus(range) % range) {
+        const T threshold = uint_minus(range) % range;
+        while (low < threshold) {
             product = W(gen()) * W(range);
             low     = T(product);
         }
     }
-    return product >> std::numeric_limits<T>::digits;
+    return static_cast<T>(product >> std::numeric_limits<T>::digits);
 }
 
 // Reimplementation of libstdc++ 'std::uniform_int_distribution<>' except
@@ -11574,8 +11575,18 @@ constexpr T generate_uniform_int(Gen& gen, T min, T max) noexcept(noexcept(gen()
         // => use Lemire's algorithm, GCC/clang provide 128-bit arithmetics natively, other
         //    compilers use emulation, Lemire with emulated 128-bit ints performs about the
         //    same as Java's "modx1", which is the best algorithm without wide arithmetics
-        if constexpr (prng_range == type_range) {
-            res = uniform_uint_lemire<common_type>(gen, ext_range);
+        if constexpr (std::is_unsigned_v<generated_type> && prng_min == common_type(0) &&
+                      prng_range == std::numeric_limits<std::uint64_t>::max()) {
+            res = uniform_uint_lemire<std::uint64_t>(gen, static_cast<std::uint64_t>(ext_range));
+        } else if constexpr (std::is_unsigned_v<generated_type> && prng_min == common_type(0) &&
+                             prng_range == std::numeric_limits<std::uint32_t>::max()) {
+            res = uniform_uint_lemire<std::uint32_t>(gen, static_cast<std::uint32_t>(ext_range));
+        } else if constexpr (std::is_unsigned_v<generated_type> && prng_min == common_type(0) &&
+                             prng_range == std::numeric_limits<std::uint16_t>::max()) {
+            res = uniform_uint_lemire<std::uint16_t>(gen, static_cast<std::uint16_t>(ext_range));
+        } else if constexpr (std::is_unsigned_v<generated_type> && prng_min == common_type(0) &&
+                             prng_range == std::numeric_limits<std::uint8_t>::max()) {
+            res = uniform_uint_lemire<std::uint8_t>(gen, static_cast<std::uint8_t>(ext_range));
         }
         // PRNG is non-uniform (usually because 'prng_min' is '1')
         // => fallback onto a 2-division algorithm
